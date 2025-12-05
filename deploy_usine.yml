@@ -1,0 +1,25 @@
+---
+- name: Déploiement de l'Usine Logicielle
+  hosts: usine
+  become: yes
+
+  tasks:
+    - name: Créer le dossier du projet
+      file:
+        path: /opt/usine
+        state: directory
+        mode: '0755'
+        owner: arsene
+        group: arsene
+
+    - name: Copier le fichier docker-compose
+      copy:
+        src: docker-compose.yml
+        dest: /opt/usine/docker-compose.yml
+        owner: arsene
+        group: arsene
+
+    - name: Lancer les services (Docker Compose)
+      shell: docker compose up -d
+      args:
+        chdir: /opt/usine

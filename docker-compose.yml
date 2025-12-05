@@ -1,0 +1,34 @@
+version: "3.8"
+
+services:
+  # --- Le Chef de Gare (Traefik) ---
+  traefik:
+    image: traefik:v2.10
+    container_name: traefik
+    command:
+      - "--api.insecure=true" # Pour voir le dashboard de Traefik
+      - "--providers.docker=true" # Écouter Docker
+      - "--providers.docker.exposedbydefault=false" # Ne pas exposer tout par défaut
+      - "--entrypoints.web.address=:80" # Écouter sur le port 80
+    ports:
+      - "80:80"
+      - "8080:8080" # Dashboard Traefik
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro" # Accès à Docker
+    restart: always
+
+  # --- Le Code (Gitea) ---
+  gitea:
+    image: gitea/gitea:1.21
+    container_name: gitea
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+    volumes:
+      - ./gitea_data:/data
+    restart: always
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.gitea.rule=Host(`git.monusine.local`)"
+      - "traefik.http.routers.gitea.entrypoints=web"
+      - "traefik.http.services.gitea.loadbalancer.server.port=3000"

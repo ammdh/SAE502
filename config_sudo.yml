@@ -1,0 +1,12 @@
+---
+- name: Configuration de sudo sans mot de passe
+  hosts: usine
+  become: yes
+
+  tasks:
+    - name: Permettre à l'utilisateur arsene d'utiliser sudo sans password
+      copy:
+        dest: "/etc/sudoers.d/arsene"
+        content: "arsene ALL=(ALL) NOPASSWD: ALL"
+        mode: '0440'
+        validate: 'visudo -cf %s'
