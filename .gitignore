@@ -1,0 +1,6 @@
+# Fichiers de retry Ansible
+*.retry
+# Fichiers temporaires
+.DS_Store
+# Clés SSH privées (si tu en as mis dans le dossier)
+id_rsa
