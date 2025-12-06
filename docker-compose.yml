@@ -3,19 +3,24 @@ version: "3.8"
 services:
   # --- Le Chef de Gare (Traefik) ---
   traefik:
-    image: traefik:v2.10
+    image: traefik:v2.11
     container_name: traefik
     command:
-      - "--api.insecure=true" # Pour voir le dashboard de Traefik
-      - "--providers.docker=true" # Écouter Docker
-      - "--providers.docker.exposedbydefault=false" # Ne pas exposer tout par défaut
-      - "--entrypoints.web.address=:80" # Écouter sur le port 80
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      # (J'ai supprimé la ligne apiVersion ici !)
+    environment:
+      - TRAEFIK_PROVIDERS_DOCKER_APIVERSION=1.44
     ports:
       - "80:80"
-      - "8080:8080" # Dashboard Traefik
+      - "8080:8080"
     volumes:
-      - "/var/run/docker.sock:/var/run/docker.sock:ro" # Accès à Docker
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
     restart: always
+
+  # ... la suite avec Gitea ne change pas ...
 
   # --- Le Code (Gitea) ---
   gitea:
@@ -32,3 +37,46 @@ services:
       - "traefik.http.routers.gitea.rule=Host(`git.monusine.local`)"
       - "traefik.http.routers.gitea.entrypoints=web"
       - "traefik.http.services.gitea.loadbalancer.server.port=3000"
+
+# --- Le Cerveau (Drone Server) ---
+# --- Le Cerveau (Drone Server) ---
+  drone-server:
+    image: drone/drone:2
+    container_name: drone-server
+    volumes:
+      - ./drone_data:/data
+    extra_hosts:                                      # <--- AJOUTE CA
+      - "git.monusine.local:192.168.1.175"            # <--- AJOUTE CA
+      - "ci.monusine.local:192.168.1.175"             # <--- AJOUTE CA (Sécurité)
+    environment:
+      # Infos pour se connecter à Gitea
+      - DRONE_GITEA_SERVER=http://git.monusine.local  # <--- METS L'ADRESSE .LOCAL ICI
+      - DRONE_GITEA_CLIENT_ID=2de72542-6596-4aec-a102-04d93a53af1a
+      - DRONE_GITEA_CLIENT_SECRET=gto_s5fwe6lwin6ag5jdnnzrordsycowskinlebi5mlqgctak7to4znq
+      - DRONE_RPC_SECRET=a5739053ca9e03da5805e43833c74d41
+      - DRONE_SERVER_HOST=ci.monusine.local
+      - DRONE_SERVER_PROTO=http
+    restart: always
+    depends_on:
+      - gitea
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.drone.rule=Host(`ci.monusine.local`)"
+      - "traefik.http.routers.drone.entrypoints=web"
+      - "traefik.http.services.drone.loadbalancer.server.port=80"
+
+  # --- Les Muscles (Drone Runner) ---
+  drone-runner:
+    image: drone/drone-runner-docker:1
+    container_name: drone-runner
+    restart: always
+    depends_on:
+      - drone-server
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - DRONE_RPC_PROTO=http
+      - DRONE_RPC_HOST=drone-server:80
+      - DRONE_RPC_SECRET=a5739053ca9e03da5805e43833c74d41
+      - DRONE_RUNNER_CAPACITY=2
+      - DRONE_RUNNER_NAME=runner-1
