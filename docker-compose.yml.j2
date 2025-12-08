@@ -10,7 +10,6 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
-      # (J'ai supprimé la ligne apiVersion ici !)
     environment:
       - TRAEFIK_PROVIDERS_DOCKER_APIVERSION=1.44
     ports:
@@ -20,19 +19,26 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
     restart: always
 
-  # ... la suite avec Gitea ne change pas ...
-
   # --- Le Code (Gitea) ---
   gitea:
     image: gitea/gitea:1.21
     container_name: gitea
-    extra_hosts:                                      # <--- AJOUTE CA
-      - "ci.monusine.local:192.168.1.175"             # <--- AJOUTE CA
-      - "git.monusine.local:192.168.1.175"            # <--- AJOUTE CA
+    extra_hosts:
+      - "ci.monusine.local:{{ ansible_host }}"
+      - "git.monusine.local:{{ ansible_host }}"
     environment:
       - USER_UID=1000
       - USER_GID=1000
-      - GITEA__webhook__ALLOWED_HOST_LIST=*
+      # Config Auto pour ne pas avoir le wizard d'installation
+      - GITEA__database__DB_TYPE=sqlite3
+      - GITEA__database__PATH=/data/gitea/gitea.db
+      - GITEA__server__DOMAIN=git.monusine.local
+      - GITEA__server__SSH_DOMAIN=git.monusine.local
+      - GITEA__server__ROOT_URL=http://git.monusine.local/
+      - GITEA__server__APP_DATA_PATH=/data/gitea
+      - GITEA__security__INSTALL_LOCK=true
+      - GITEA__service__DISABLE_REGISTRATION=false
+      - GITEA__webhook__ALLOWED_HOST_LIST='*'
     volumes:
       - ./gitea_data:/data
     restart: always
@@ -42,25 +48,25 @@ services:
       - "traefik.http.routers.gitea.entrypoints=web"
       - "traefik.http.services.gitea.loadbalancer.server.port=3000"
 
-# --- Le Cerveau (Drone Server) ---
-# --- Le Cerveau (Drone Server) ---
+  # --- Le Cerveau (Drone Server) ---
   drone-server:
     image: drone/drone:2
     container_name: drone-server
     volumes:
       - ./drone_data:/data
-    extra_hosts:                                      # <--- AJOUTE CA
-      - "git.monusine.local:192.168.1.175"            # <--- AJOUTE CA
-      - "ci.monusine.local:192.168.1.175"             # <--- AJOUTE CA (Sécurité)
+    extra_hosts:
+      - "git.monusine.local:{{ ansible_host }}"
+      - "ci.monusine.local:{{ ansible_host }}"
     environment:
-      # Infos pour se connecter à Gitea
-      - DRONE_GITEA_SERVER=http://git.monusine.local  # <--- METS L'ADRESSE .LOCAL ICI
-      - DRONE_GITEA_CLIENT_ID=9f8876e1-5bb2-4f3b-9147-ba021d336806
-      - DRONE_GITEA_CLIENT_SECRET=gto_5utzrapgaxyqq35trt33gtltkhxk2kebhrhvo77g6jthmvjrlgaa
+      - DRONE_GITEA_SERVER=http://git.monusine.local
+      # 👇 TU DEVRA METTRE TES CLES ICI A LA MAIN APRES 👇
+      - DRONE_GITEA_CLIENT_ID=REMPLIR_APRES_CREATION_DANS_GITEA
+      - DRONE_GITEA_CLIENT_SECRET=REMPLIR_APRES_CREATION_DANS_GITEA
+      
       - DRONE_RPC_SECRET=a5739053ca9e03da5805e43833c74d41
       - DRONE_SERVER_HOST=ci.monusine.local
       - DRONE_SERVER_PROTO=http
-      - DRONE_USER_CREATE=username:arsene,admin:true
+      - DRONE_USER_CREATE=username:{{ ansible_user }},admin:true
     restart: always
     depends_on:
       - gitea
@@ -81,7 +87,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - DOCKER_API_VERSION=1.44
-      - DRONE_RUNNER_EXTRA_HOSTS=git.monusine.local:192.168.1.175
+      - DRONE_RUNNER_EXTRA_HOSTS=git.monusine.local:{{ ansible_host }}
       - DRONE_RPC_PROTO=http
       - DRONE_RPC_HOST=drone-server:80
       - DRONE_RPC_SECRET=a5739053ca9e03da5805e43833c74d41

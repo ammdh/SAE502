@@ -1,7 +1,7 @@
 ---
 - name: Installation de Docker sur le serveur Usine
   hosts: usine
-  become: yes  # Signifie "Fais-le en tant qu'administrateur (sudo)"
+  become: yes
 
   tasks:
     - name: Mettre à jour le cache APT
@@ -48,3 +48,9 @@
         name: docker
         state: started
         enabled: yes
+
+    - name: Ajouter l'utilisateur courant au groupe docker
+      user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: yes
