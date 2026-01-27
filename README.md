@@ -1,65 +1,102 @@
 # 🏭 Déploiement Automatisé d'une Usine Logicielle (SAE 5.02)
 
-![Status](https://img.shields.io/badge/Status-Success-success)
-![Ansible](https://img.shields.io/badge/Ansible-Infrastructure_as_Code-red)
-![Docker](https://img.shields.io/badge/Docker-Containerization-blue)
-![Gitea](https://img.shields.io/badge/Gitea-VCS-green)
-![Drone CI](https://img.shields.io/badge/Drone-CI%2FCD-grey)
+![Status](https://img.shields.io/badge/Status-Success-success?style=for-the-badge&logo=checkbox)
+![Ansible](https://img.shields.io/badge/Ansible-Infrastructure_as_Code-red?style=for-the-badge&logo=ansible)
+![Docker](https://img.shields.io/badge/Docker-Containerization-blue?style=for-the-badge&logo=docker)
+![Gitea](https://img.shields.io/badge/Gitea-VCS-green?style=for-the-badge&logo=gitea)
+![Drone CI](https://img.shields.io/badge/Drone-CI%2FCD-grey?style=for-the-badge&logo=drone)
 
-**Auteur :** M'DAHOMA Arsene
-**Date :** Janvier 2026
-**Contexte :** Projet universitaire de fin de module CI/CD & Virtualisation.
+[cite_start]**Auteur :** M'DAHOMA Arsene [cite: 3]
+[cite_start]**Date :** Janvier 2026 [cite: 4]
+[cite_start]**Contexte :** Projet de fin de module "Virtualisation & CI/CD"[cite: 2].
+
+---
+
+## 📑 Table des Matières
+1. [Contexte et Objectifs](#-contexte-et-objectifs)
+2. [Architecture et Topologie](#-architecture-et-topologie)
+3. [Structure du Code (IaC)](#-structure-du-code-iac)
+4. [Prérequis Techniques](#-prérequis-techniques)
+5. [Guide de Déploiement (Workflow)](#-guide-de-déploiement-workflow)
+6. [Difficultés Rencontrées & Solutions](#-difficultés-rencontrées--solutions)
+7. [Détails du Pipeline CI/CD](#-détails-du-pipeline-cicd)
+8. [Perspectives d'Évolution](#-perspectives-dévolution)
 
 ---
 
 ## 📖 Contexte et Objectifs
 
-Ce projet vise à concevoir une infrastructure de développement complète (**Usine Logicielle**) capable de supporter un cycle de vie applicatif moderne. [cite_start]L'objectif est de passer d'une machine nue à un environnement opérationnel sans intervention humaine manuelle, en respectant les principes **DevOps** et **Infrastructure as Code (IaC)**[cite: 33, 34].
+[cite_start]Dans le cadre de la SAE 5.02, l'objectif était de concevoir et déployer une **Usine Logicielle** complète capable de gérer le cycle de vie d'une application (DevOps)[cite: 1, 33].
 
-### Le défi technique
-Le déploiement doit répondre à des contraintes strictes :
-* **Idempotence :** Capacité à relancer le déploiement sans casser l'existant.
-* **Isolation :** Tous les services tournent dans des conteneurs Docker.
-* **Sécurité :** Gestion des secrets (OAuth2) et communication SSH par clés.
-
----
-
-## 🗺️ Topologie de l'Infrastructure
-
-[cite_start]L'architecture repose sur un modèle **Maitre-Esclave** (Control Node / Managed Node) communiquant via le protocole SSH (Port 22)[cite: 50, 51].
-
-### 1. Le Poste de Contrôle (Control Node)
-* **OS :** Ubuntu (via WSL/VirtualBox).
-* **Rôle :** Orchestrateur. Il héberge le code Ansible et les clés privées SSH.
-* **Outils :** Ansible Core, Client OpenSSH, Git.
-
-### 2. Le Serveur Cible (Managed Node)
-* **OS :** Debian 12 (Bookworm) vierge.
-* **IP (Projet) :** `172.20.10.3` (Réseau local/privé).
-* **Rôle :** Exécutant. Il héberge le moteur Docker et les conteneurs.
-* **Configuration initiale :**
-    * Installation du serveur SSH.
-    * [cite_start]Ajout de l'utilisateur `arsene` aux `sudoers` pour permettre l'élévation de privilèges requise par Ansible[cite: 42].
-
-### 3. La Couche Applicative (Docker)
-Sur le serveur cible, deux services principaux sont déployés et reliés par un réseau bridge interne :
-* **Gitea :** Gestionnaire de source (VCS) léger.
-* **Drone CI :** Serveur d'intégration continue composé d'un *Server* (Orchestrateur) et d'un *Runner* (Exécuteur Docker).
-
-![Schéma Architecture](screen_architecture.png)
+Le défi principal résidait dans l'approche **Infrastructure as Code (IaC)** : aucune installation manuelle n'était permise sur le serveur cible. Tout devait être scripté, versionné et automatisé pour garantir :
+* **L'Idempotence :** Capacité à rejouer le déploiement indéfiniment sans erreur.
+* [cite_start]**L'Isolation :** Utilisation exclusive de conteneurs Docker[cite: 44].
+* [cite_start]**La Reproductibilité :** Déploiement identique sur n'importe quelle machine Debian vierge[cite: 43].
 
 ---
 
-## 📂 Arborescence du Projet
+## 🗺️ Architecture et Topologie
 
-Le projet est structuré pour séparer la configuration (Inventaire), l'installation (Playbooks) et le déploiement applicatif (Templates).
+L'infrastructure repose sur un modèle classique **Maître/Esclave** (Control Node / Managed Node) communiquant via le protocole SSH sécurisé.
 
+![Schéma Architecture Complète](screen_architecture.png)
+
+### [cite_start]1. Le Poste de Contrôle (Control Node) [cite: 36]
+* **Système :** Ubuntu (Sous-système Windows WSL ou VM).
+* **Rôle :** Orchestrateur. C'est le "cerveau" qui détient le code Ansible et les clés SSH privées.
+* **Outils installés :** Ansible Core, Client OpenSSH, Git.
+
+### [cite_start]2. Le Serveur Cible (Managed Node) [cite: 37]
+* **Système :** Debian 12 (Bookworm) - *Installation vierge*.
+* **Adresse IP :** `172.20.10.3` (Réseau Privé).
+* **Rôle :** Exécutant. Il héberge le moteur de conteneurs.
+* **Services Hébergés :**
+    * **Gitea :** Gestionnaire de source Git (Port 3000).
+    * **Drone Server :** Orchestrateur de pipeline (Port 80).
+    * **Drone Runner :** Agent d'exécution des tests (Docker-in-Docker).
+
+[cite_start]Les services Gitea et Drone communiquent via un réseau Docker interne (`bridge`) et s'authentifient mutuellement via **OAuth2**[cite: 56].
+
+---
+
+## 📂 Structure du Code (IaC)
+
+Le projet est organisé pour séparer la configuration (Inventaire), l'installation système (Playbooks) et la logique applicative (Templates).
+
+![Arborescence VS Code](screen_vscode_structure.png)
+
+
+
+### [cite_start]Détail des fichiers clés[cite: 21, 26, 28, 29]:
+
+| Fichier | Type | Description Détaillée |
+| :--- | :--- | :--- |
+| `inventory.ini` | **Inventaire** | Cartographie des machines cibles. Définit l'IP `172.20.10.3` et l'utilisateur SSH `arsene`. |
+| `install_docker.yml` | **Playbook** | **Phase 1 (Système) :** Met à jour l'OS, installe les dépendances (curl, gnupg), ajoute les clés GPG officielles et installe Docker Engine. |
+| `deploy_usine.yml` | **Playbook** | **Phase 2 (Applicatif) :** Crée l'arborescence, transfère les fichiers et lance les conteneurs. |
+| `docker-compose.yml.j2` | **Template** | Modèle Jinja2 de la stack Docker. Permet l'injection dynamique des variables (IP, Secrets) au moment de l'exécution. |
+| `.drone.yml` | **Pipeline** | Définition des étapes de CI/CD (Audit, Test, Build) qui seront exécutées par le Runner. |
+
+---
+
+## 🔧 Prérequis Techniques
+
+Avant de lancer l'automatisation, une préparation minimale est requise :
+
+1.  **Sur le Serveur Cible (Debian) :**
+    * Installation du serveur SSH : `apt install openssh-server`.
+    * Ajout de l'utilisateur au groupe sudo : `usermod -aG sudo arsene`.
+2.  **Sur le Poste de Contrôle :**
+    * Génération des clés SSH : `ssh-keygen -t rsa`.
+    * Propagation de la clé publique : `ssh-copy-id arsene@172.20.10.3`.
+
+---
+
+## 🚀 Guide de Déploiement (Workflow)
+
+Le déploiement s'exécute en deux commandes principales depuis le dossier du projet.
+
+### Étape 1 : Provisioning du Système
+Cette étape transforme la Debian vierge en hôte Docker.
 ```bash
-.
-├── inventory.ini           # 📍 CARTOGRAPHIE : Définit l'IP cible et l'utilisateur SSH (arsene).
-├── install_docker.yml      # 🛠️ PLAYBOOK 1 : Préparation système (Dépendances, Dépôts, Docker Engine).
-├── deploy_usine.yml        # 🚀 PLAYBOOK 2 : Déploiement des services (Copie fichiers, Lancement conteneurs).
-├── docker-compose.yml.j2   # 📄 TEMPLATE : Fichier de configuration Docker dynamique (Jinja2).
-│                           #    -> Injecte les variables (IP, Secrets) au moment du déploiement.
-├── .drone.yml              # 🤖 PIPELINE : Définition des étapes de test (Audit, Build, Deploy).
-└── README.md               # 📘 DOCUMENTATION : Ce fichier.
+ansible-playbook -i inventory.ini install_docker.yml -K
