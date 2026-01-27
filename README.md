@@ -100,3 +100,51 @@ Le déploiement s'exécute en deux commandes principales depuis le dossier du pr
 Cette étape transforme la Debian vierge en hôte Docker.
 ```bash
 ansible-playbook -i inventory.ini install_docker.yml -K
+
+
+## ⚠️ Difficultés Rencontrées & Solutions
+
+Ce projet a nécessité la résolution de plusieurs verrous techniques majeurs :
+
+### 1. Erreur Réseau "NOSPLIT" (Hash Sum Mismatch)
+* **Problème :** Lors de l'exécution de `apt update` via Ansible, le pare-feu du réseau de l'établissement corrompait les paquets signés, bloquant l'installation de Docker.
+* **Solution :** Basculement temporaire de l'infrastructure sur une connexion 4G (Partage de connexion) pour contourner le filtrage et valider l'intégrité des dépôts officiels.
+
+### 2. Gestion des droits "Sudoers"
+* **Problème :** L'utilisateur `arsene` créé à l'installation de Debian n'avait pas les droits d'administration par défaut, provoquant l'échec d'Ansible.
+* **Solution :** Intervention manuelle unique en `root` pour ajouter l'utilisateur au groupe `sudo` via la commande `usermod -aG sudo arsene`.
+
+### 3. Authentification OAuth2 (SSO)
+* **Problème :** Drone CI nécessite une authentification externe pour gérer les utilisateurs.
+* **Solution :** Création d'une application OAuth2 dans Gitea. Les *Client ID* et *Client Secret* générés ont été injectés dynamiquement dans le template `docker-compose.yml.j2` pour automatiser la liaison.
+
+---
+
+## 🔄 Détails du Pipeline CI/CD
+
+Pour valider le bon fonctionnement de l'usine, un scénario métier réaliste (**"Application Bancaire"**) a été implémenté pour simuler un cycle de production.
+
+![Pipeline Drone CI](screen_pipeline_green.png)
+
+Le fichier `.drone.yml` orchestre les étapes suivantes :
+
+1.  📥 **Clone :** Récupération du code source.
+    * *Astuce technique :* Utilisation de la directive `extra_hosts` pour permettre au conteneur Docker de résoudre le nom de domaine local `git.monusine.local` vers l'IP `172.20.10.3`.
+2.  🛡️ **Audit de Sécurité (SAST) :** Simulation de scan de vulnérabilités (Recherche d'injections SQL et de fuite de clés API).
+3.  ✅ **Tests Unitaires :** Validation fonctionnelle des modules critiques (Transactions, Calcul des taux de change).
+4.  📦 **Build :** Compilation et génération de l'artefact final (Archive `.tar.gz`).
+
+> **Résultat :** Le pipeline s'exécute intégralement avec succès ("Vert") à chaque commit sur la branche `main`, validant la chaîne d'intégration.
+
+---
+
+## 🔮 Perspectives d'Évolution
+
+Pour transformer ce POC (Proof of Concept) en environnement de production robuste, les axes d'amélioration suivants ont été identifiés :
+
+* 🔒 **Sécurité HTTPS :** Mise en place d'un Reverse Proxy (ex: **Traefik**) avec gestion automatique des certificats SSL (Let's Encrypt) pour chiffrer les flux HTTP actuels.
+* 📊 **Observabilité :** Ajout d'une stack de monitoring **Prometheus + Grafana** pour surveiller la charge CPU/RAM des conteneurs et l'état des services.
+* ⚖️ **Scalabilité :** Déport des "Runners" Drone sur des serveurs virtuels distincts pour paralléliser l'exécution des tests et réduire la charge sur le serveur principal.
+
+---
+*Projet réalisé à l'IUT - Janvier 2026*
