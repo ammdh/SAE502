@@ -101,7 +101,6 @@ Cette étape transforme la Debian vierge en hôte Docker.
 ```bash
 ansible-playbook -i inventory.ini install_docker.yml -K
 
-
 ## ⚠️ Difficultés Rencontrées & Solutions
 
 Ce projet a nécessité la résolution de plusieurs verrous techniques majeurs :
