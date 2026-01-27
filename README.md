@@ -97,8 +97,9 @@ Avant de lancer l'automatisation, une préparation minimale est requise :
 Le déploiement s'exécute en deux commandes principales depuis le dossier du projet.
 
 ### Étape 1 : Provisioning du Système
-Cette étape transforme la Debian vierge en hôte Docker.
-bash
+Cette étape transforme la Debian vierge en hôte Docker. 
+Commande
+
 ansible-playbook -i inventory.ini install_docker.yml -K
 
 ## ⚠️ Difficultés Rencontrées & Solutions
