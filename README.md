@@ -98,7 +98,7 @@ Le déploiement s'exécute en deux commandes principales depuis le dossier du pr
 
 ### Étape 1 : Provisioning du Système
 Cette étape transforme la Debian vierge en hôte Docker.
-```bash
+bash
 ansible-playbook -i inventory.ini install_docker.yml -K
 
 ## ⚠️ Difficultés Rencontrées & Solutions
